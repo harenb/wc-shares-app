@@ -1,40 +1,40 @@
 // ============================================================
 // WC26 SHARE LEAGUE — LIVE FEED PROXY (Vercel serverless function)
 // ------------------------------------------------------------
-// Pulls real World Cup fixtures from API-Football, maps them into
+// Pulls real World Cup fixtures from football-data.org, maps them into
 // the shape the front-end expects, and keeps the API key server-side.
-// The key is read from the API_FOOTBALL_KEY environment variable.
+// The key is read from the FOOTBALL_DATA_KEY environment variable.
 // ============================================================
 
-const API_BASE = "https://v3.football.api-sports.io";
+const API_BASE = "https://api.football-data.org/v4";
+const COMPETITION = "WC"; // FIFA World Cup
 
-// API-Football national-team name -> our 3-letter code.
-// To track more teams: add an entry here AND a matching TEAMS entry
-// in index.html (the seed data block). Only fixtures where BOTH teams
-// are known are returned, so unknown teams are simply skipped.
+// football-data.org country name -> our 3-letter code.
+// Mapping is by team name; if that misses, we fall back to the team's
+// own three-letter abbreviation (tla) when it's one of our codes.
 const TEAM_CODES = {
   "argentina": "ARG",
-  "france": "FRA",
-  "brazil": "BRA",
-  "england": "ENG",
   "spain": "ESP",
+  "france": "FRA",
+  "england": "ENG",
   "portugal": "POR",
-  "germany": "GER",
+  "brazil": "BRA",
+  "morocco": "MAR",
   "netherlands": "NED",
+  "belgium": "BEL",
+  "germany": "GER",
+  "croatia": "CRO",
+  "colombia": "COL",
+  "mexico": "MEX",
+  "senegal": "SEN",
+  "uruguay": "URU",
   "usa": "USA",
   "united states": "USA",
   "united states of america": "USA",
-  "senegal": "SEN",
-  "paraguay": "PAR",
-  "croatia": "CRO",
-  "morocco": "MAR",
   "japan": "JPN",
-  "mexico": "MEX",
-  "belgium": "BEL",
-  "colombia": "COL",
-  "uruguay": "URU",
   "switzerland": "SUI",
   "iran": "IRN",
+  "ir iran": "IRN",
   "denmark": "DEN",
   "turkey": "TUR",
   "türkiye": "TUR",
@@ -43,35 +43,52 @@ const TEAM_CODES = {
   "norway": "NOR",
   "czechia": "CZE",
   "czech republic": "CZE",
+  "paraguay": "PAR",
   "algeria": "ALG",
   "egypt": "EGY",
 };
 
-function codeFor(name) {
-  if (!name) return null;
-  return TEAM_CODES[name.trim().toLowerCase()] || null;
+const KNOWN_CODES = new Set(Object.values(TEAM_CODES));
+
+// Returns our code if this team is one the league tracks, else null.
+function ownedCode(team) {
+  if (!team) return null;
+  const byName = TEAM_CODES[(team.name || "").trim().toLowerCase()];
+  if (byName) return byName;
+  const tla = (team.tla || "").toUpperCase();
+  if (KNOWN_CODES.has(tla)) return tla; // fallback to the team's own code
+  return null;
 }
 
-// API-Football round string -> our round key (must exist in SCORING.roundPots).
-function roundKey(round) {
-  const r = (round || "").toLowerCase();
-  if (r.includes("group")) return "group";
-  if (r.includes("round of 32")) return "r32";
-  if (r.includes("round of 16")) return "r16";
-  if (r.includes("quarter")) return "qf";
-  if (r.includes("semi")) return "sf";
-  if (r.includes("3rd") || r.includes("third")) return "third";
-  if (r.includes("final")) return "final";
+// Display code for a team we don't track — use its own abbreviation so it
+// still renders. It has no owners, so it scores nothing.
+function displayCode(team) {
+  const tla = (team && team.tla ? team.tla : "").toUpperCase();
+  if (tla) return tla;
+  const nm = (team && team.name ? team.name : "").toUpperCase().replace(/[^A-Z]/g, "");
+  return nm.slice(0, 3) || "UNK";
+}
+
+// football-data.org stage -> our round key (must exist in SCORING.roundPots).
+function roundKey(stage) {
+  const s = (stage || "").toUpperCase();
+  if (s.includes("GROUP")) return "group";
+  if (s.includes("LAST_32")) return "r32";
+  if (s.includes("LAST_16")) return "r16";
+  if (s.includes("QUARTER")) return "qf";
+  if (s.includes("SEMI")) return "sf";
+  if (s.includes("THIRD") || s.includes("3RD")) return "third";
+  if (s.includes("FINAL")) return "final";
   return "group";
 }
 
-const LIVE_STATUSES = new Set(["1H", "HT", "2H", "ET", "BT", "P", "LIVE", "INT"]);
-const DONE_STATUSES = new Set(["FT", "AET", "PEN"]);
+const LIVE_STATUSES = new Set(["IN_PLAY", "PAUSED"]);
+const DONE_STATUSES = new Set(["FINISHED", "AWARDED"]);
 
-function statusFor(short) {
-  if (LIVE_STATUSES.has(short)) return "live";
-  if (DONE_STATUSES.has(short)) return "final";
-  return "upcoming"; // NS, TBD, PST, etc.
+function statusFor(s) {
+  if (LIVE_STATUSES.has(s)) return "live";
+  if (DONE_STATUSES.has(s)) return "final";
+  return "upcoming"; // SCHEDULED, TIMED, POSTPONED, etc.
 }
 
 function whenStr(iso) {
@@ -85,64 +102,88 @@ function whenStr(iso) {
   }
 }
 
+// "GROUP_A" -> "Group A"
+function groupLabel(g) {
+  if (!g) return "";
+  return g.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+// football-data.org doesn't expose a live clock on the free tier, so we
+// estimate the minute from kickoff (good enough for the badge).
+function liveMinute(iso) {
+  try {
+    const diff = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+    return diff < 0 ? 0 : diff;
+  } catch {
+    return 0;
+  }
+}
+
 export default async function handler(req, res) {
-  const key = process.env.API_FOOTBALL_KEY;
-  const league = req.query.league || "1"; // 1 = FIFA World Cup in API-Football
-  const season = req.query.season || "2026";
+  const key = process.env.FOOTBALL_DATA_KEY;
   const ttl = Number(process.env.FEED_CACHE_TTL || "60"); // edge-cache seconds
 
   if (!key) {
-    res.status(500).json({ error: "API_FOOTBALL_KEY env var is not set" });
+    res.status(500).json({ error: "FOOTBALL_DATA_KEY env var is not set" });
     return;
   }
 
   try {
     const upstream = await fetch(
-      `${API_BASE}/fixtures?league=${league}&season=${season}`,
-      { headers: { "x-apisports-key": key } }
+      `${API_BASE}/competitions/${COMPETITION}/matches`,
+      { headers: { "X-Auth-Token": key } }
     );
-    if (!upstream.ok) throw new Error(`upstream ${upstream.status}`);
+    if (!upstream.ok) {
+      const body = await upstream.text().catch(() => "");
+      throw new Error(`upstream ${upstream.status} ${body.slice(0, 140)}`);
+    }
     const data = await upstream.json();
-    const list = Array.isArray(data.response) ? data.response : [];
+    const list = Array.isArray(data.matches) ? data.matches : [];
 
     const matches = [];
+    const teamsMeta = {}; // display info for opponents the league doesn't track
     for (const f of list) {
-      const a = codeFor(f.teams?.home?.name);
-      const b = codeFor(f.teams?.away?.name);
-      if (!a || !b) continue; // only teams someone can own
+      const oa = ownedCode(f.homeTeam);
+      const ob = ownedCode(f.awayTeam);
+      if (!oa && !ob) continue; // match doesn't involve any team we track
 
-      const status = statusFor(f.fixture?.status?.short);
+      const a = oa || displayCode(f.homeTeam);
+      const b = ob || displayCode(f.awayTeam);
+      if (!oa) teamsMeta[a] = { name: f.homeTeam.name || a, crest: f.homeTeam.crest || null };
+      if (!ob) teamsMeta[b] = { name: f.awayTeam.name || b, crest: f.awayTeam.crest || null };
+
+      const status = statusFor(f.status);
+      const ft = (f.score && f.score.fullTime) || {};
       const m = {
-        id: "wc-" + f.fixture.id,
-        round: roundKey(f.league?.round),
+        id: "wc-" + f.id,
+        round: roundKey(f.stage),
         status,
         a,
         b,
-        group: f.fixture?.venue?.city || "",
+        group: groupLabel(f.group),
       };
       if (status === "upcoming") {
-        m.when = whenStr(f.fixture?.date);
+        m.when = whenStr(f.utcDate);
       } else {
-        m.sa = f.goals?.home ?? 0;
-        m.sb = f.goals?.away ?? 0;
-        if (status === "live") m.minute = f.fixture?.status?.elapsed ?? 0;
+        m.sa = ft.home ?? 0;
+        m.sb = ft.away ?? 0;
+        if (status === "live") m.minute = liveMinute(f.utcDate);
       }
       matches.push(m);
     }
 
-    // Edge-cache so visitor traffic doesn't blow the API rate limit:
-    // the upstream API is hit at most ~once per `ttl` seconds regardless
-    // of how many people are watching.
+    // Edge-cache so visitor traffic doesn't blow the rate limit (free tier
+    // is 10 requests/minute): upstream is hit at most ~once per `ttl` seconds.
     res.setHeader("Cache-Control", `s-maxage=${ttl}, stale-while-revalidate=${ttl * 10}`);
     res.status(200).json({
-      source: "api-football",
-      league,
-      season,
+      source: "football-data.org",
+      competition: COMPETITION,
       count: matches.length,
       updated: new Date().toISOString(),
+      teams: teamsMeta,
       matches,
     });
   } catch (e) {
-    res.status(502).json({ error: String(e?.message || e) });
+    res.status(502).json({ error: String((e && e.message) || e) });
   }
 }

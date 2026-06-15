@@ -9,7 +9,7 @@ all computed from the data.
   seed data (players, share allocations, teams, scoring) lives in the data
   `<script>` block near the top.
 - **`api/matches.js`** — a serverless function that pulls real fixtures from
-  API-Football, maps them to the app's team codes, and hides your API key.
+  football-data.org, maps them to the app's team codes, and hides your API key.
 
 The site runs in two modes automatically:
 
@@ -28,13 +28,12 @@ them. The live feed only supplies fixtures, scores, and live minutes.
 
 ## Deploy to Vercel (no local tools needed)
 
-### 1. Get a free API-Football key
+### 1. Get a free football-data.org key
 
-1. Sign up at <https://dashboard.api-football.com/register> (the direct
-   API-Sports plan — **not** the RapidAPI listing; this code uses the
-   `x-apisports-key` header).
-2. Confirm your email and open the dashboard → copy your **API key**.
-3. Free tier = **100 requests/day**. See "Rate limits" below.
+1. Sign up at <https://www.football-data.org/client/register> — it's free and
+   the **free tier includes the FIFA World Cup**.
+2. Check your email for the **API token** they send you.
+3. Free tier = **10 requests/minute** (no tight daily cap). See "Rate limits".
 
 ### 2. Put the code on GitHub
 
@@ -49,36 +48,36 @@ Easiest without installing anything locally:
 1. Go to <https://vercel.com/new>, sign in with GitHub, and import the repo.
 2. Framework preset: **Other**. No build command, no output dir — leave defaults.
 3. Before deploying, open **Environment Variables** and add:
-   - `API_FOOTBALL_KEY` = *your key from step 1*
+   - `FOOTBALL_DATA_KEY` = *your token from step 1*
    - *(optional)* `FEED_CACHE_TTL` = `60` (edge-cache seconds; see below)
 4. Click **Deploy**. You'll get a shareable `https://<your-app>.vercel.app` URL.
 
 That's it — share the URL. Pushing a change to GitHub auto-redeploys.
 
+> **Already deployed?** Adding or changing an env var does **not** affect the
+> running site until you redeploy: Vercel → your project → **Deployments** →
+> latest → **⋯ → Redeploy**.
+
 > **Alternative (Vercel CLI):** if you have Node installed, run `npm i -g vercel`
-> then `vercel` in this folder, and `vercel env add API_FOOTBALL_KEY`. No GitHub
+> then `vercel` in this folder, and `vercel env add FOOTBALL_DATA_KEY`. No GitHub
 > needed.
 
 ---
 
-## Rate limits — important
+## Rate limits
 
-The free API-Football tier allows **100 requests/day**. The serverless function
-edge-caches responses for `FEED_CACHE_TTL` seconds (default 60), so the upstream
-API is hit at most ~once per minute **no matter how many people are watching**.
+The free football-data.org tier allows **10 requests/minute**. The serverless
+function edge-caches responses for `FEED_CACHE_TTL` seconds (default 60), so the
+upstream API is hit at most ~once per minute **no matter how many people are
+watching** — comfortably inside the limit. There's no tight daily cap to worry
+about, so the default 60s polling is fine.
 
-Even so, continuous 60s polling is ~1,440 hits/day — over the free cap. Practical
-options:
-
-- Keep the tab open only while you're actually watching matches (the app polls
-  every 5 min when nothing is live, ~288/day).
-- Raise `FEED_CACHE_TTL` (e.g. `900` = 15-min cache → ~96/day, under the cap) at
-  the cost of slower live updates.
-- Upgrade the API-Football plan if you want true minute-by-minute updates with
-  lots of viewers — the paid tiers are inexpensive.
-
-If you hit the daily limit, the feed simply stops updating until it resets; the
+If you ever get rate-limited, the feed simply stops updating until it clears; the
 last scores stay on screen and you can switch to **Manual** to keep going.
+
+> **Live minute:** football-data.org's free tier doesn't expose a live match
+> clock, so the minute on the **LIVE** badge is estimated from kickoff time.
+> Scores and live/finished status come straight from the feed.
 
 ---
 
@@ -91,8 +90,8 @@ last scores stay on screen and you can switch to **Manual** to keep going.
   100%). The engine uses these directly as the weights that split each pot.
 - **Scoring:** edit `SCORING` (round pots, draw factor) in the same block.
 - **Tracking more teams:** add the team to `TEAMS` in `index.html` *and* to
-  `TEAM_CODES` in `api/matches.js` (map the exact API-Football team name to your
-  code). Fixtures are only shown when both teams are known.
-- **Different competition/season:** the function defaults to API-Football league
-  `1` (FIFA World Cup), season `2026`. Override per request with
-  `/api/matches?league=<id>&season=<year>`.
+  `TEAM_CODES` in `api/matches.js` (map the exact football-data.org team name to
+  your code). Fixtures are only shown when both teams are known.
+- **Different competition:** the function defaults to football-data.org
+  competition `WC` (FIFA World Cup). Change the `COMPETITION` constant in
+  `api/matches.js` to target another competition code.

@@ -544,7 +544,9 @@ function TeamChip({ code, size }) {
     <span className={"chip " + (size || "")}>
       {t.iso
         ? <img className="chip-flag" src={"https://flagcdn.com/" + t.iso + ".svg"} alt={code} loading="lazy" />
-        : <span className="chip-dot" style={{ background: t.c }}></span>}
+        : t.crest
+        ? <img className="chip-flag" src={t.crest} alt={code} loading="lazy" />
+        : <span className="chip-dot" style={{ background: t.c || "#888" }}></span>}
       <span className="chip-code">{code}</span>
     </span>
   );
@@ -942,7 +944,7 @@ function SourceChip({ mode, updated, feedErr, onLive, onManual }) {
     const t = updated ? updated.toLocaleTimeString() : "";
     return (
       <button className="src-chip live" onClick={onManual}
-        title="Live data from API-Football — click to switch to manual control">
+        title="Live data from football-data.org — click to switch to manual control">
         <span className="live-dot"></span>Live feed{t && <span className="src-time"> · {t}</span>}
       </button>
     );
@@ -972,6 +974,12 @@ function App() {
   async function pull() {
     try {
       const data = await fetchFeed();
+      if (data.teams) {
+        const T = window.WC.TEAMS;
+        for (const code in data.teams) {
+          if (!T[code]) T[code] = { name: data.teams[code].name || code, c: "#7A8088", crest: data.teams[code].crest || null };
+        }
+      }
       setMatchesState(data.matches);
       setUpdated(new Date());
       setFeedErr(null);
