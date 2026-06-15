@@ -732,6 +732,10 @@ function Matches({ matches }) {
     const c = matchCategory(m);
     (c === "completed" ? completed : c === "waiting" ? waiting : upcoming).push(m);
   }
+  const kick = (m) => Date.parse(m.kickoff) || 0;
+  completed.sort((a, b) => kick(b) - kick(a)); // most recent first
+  waiting.sort((a, b) => kick(a) - kick(b));
+  upcoming.sort((a, b) => kick(a) - kick(b));   // soonest first
   const list = tab === "completed" ? completed : upcoming;
   return (
     <section className="panel matches">
@@ -817,26 +821,8 @@ Object.assign(window, {
      ============================================================ -->
 <script type="text/babel">
 const { useState, useEffect, useMemo } = React;
-const { LEAGUE, TEAMS, SCORING, MATCHES } = window.WC;
+const { LEAGUE, TEAMS, SCORING } = window.WC;
 const WCSc = window.WCScore;
-const STORE_KEY = "wc26.matches.v1";
-
-/* ---- persistence ---- */
-function loadMatches() {
-  try {
-    const raw = localStorage.getItem(STORE_KEY);
-    if (raw) {
-      const saved = JSON.parse(raw);
-      // merge by id so new seed matches still appear
-      const map = Object.fromEntries(saved.map((m) => [m.id, m]));
-      return MATCHES.map((m) => ({ ...m, ...(map[m.id] || {}) }));
-    }
-  } catch (e) { /* ignore */ }
-  return MATCHES.map((m) => ({ ...m }));
-}
-function saveMatches(ms) {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(ms)); } catch (e) {}
-}
 
 /* ---- Scoring explainer ---- */
 function HowItWorks({ onClose }) {
@@ -949,39 +935,38 @@ async function fetchFeed() {
   return data;
 }
 
-/* ---- Data source indicator (live feed vs manual) ---- */
-function SourceChip({ mode, updated, feedErr, onLive, onManual }) {
-  if (mode === "loading") return <span className="src-chip loading">connecting…</span>;
-  if (mode === "live") {
-    const t = updated ? updated.toLocaleTimeString() : "";
+/* ---- Live-feed status indicator (click to refresh) ---- */
+function SourceChip({ status, updated, feedErr, onRefresh }) {
+  if (status === "loading") return <span className="src-chip loading">connecting…</span>;
+  if (status === "error") {
     return (
-      <button className="src-chip live" onClick={onManual}
-        title="Live data from football-data.org — click to switch to manual control">
-        <span className="live-dot"></span>Live feed{t && <span className="src-time"> · {t}</span>}
+      <button className="src-chip manual" onClick={onRefresh}
+        title={feedErr ? "Live feed unavailable: " + feedErr + " — click to retry" : "click to retry"}>
+        Feed offline · retry
       </button>
     );
   }
+  const t = updated ? updated.toLocaleTimeString() : "";
   return (
-    <button className="src-chip manual" onClick={onLive}
-      title={feedErr ? "Live feed unavailable: " + feedErr + " — click to retry" : "Manual control — click to use the live feed"}>
-      Manual
+    <button className="src-chip live" onClick={onRefresh}
+      title="Live data from football-data.org — click to refresh">
+      <span className="live-dot"></span>Live feed{t && <span className="src-time"> · {t}</span>}
     </button>
   );
 }
 
 /* ---- App ---- */
 function App() {
-  const [matches, setMatchesState] = useState(loadMatches);
+  const [matches, setMatchesState] = useState([]);
   const [pick, setPick] = useState(null);
   const [admin, setAdmin] = useState(false);
   const [hiw, setHiw] = useState(false);
-  const [mode, setMode] = useState("loading"); // loading | live | manual
+  const [status, setStatus] = useState("loading"); // loading | ok | error
   const [updated, setUpdated] = useState(null);
   const [feedErr, setFeedErr] = useState(null);
 
-  // manual edits persist to this browser; live data is never written to storage
-  function setMatches(ms) { setMatchesState(ms); if (mode !== "live") saveMatches(ms); }
-  function reset() { localStorage.removeItem(STORE_KEY); setMatchesState(MATCHES.map((m) => ({ ...m }))); }
+  // admin edits are temporary corrections; the next refresh replaces them
+  function setMatches(ms) { setMatchesState(ms); }
 
   async function pull() {
     try {
@@ -995,35 +980,23 @@ function App() {
       setMatchesState(data.matches);
       setUpdated(new Date());
       setFeedErr(null);
-      setMode("live");
+      setStatus("ok");
       return true;
     } catch (e) {
       setFeedErr(e.message || String(e));
+      setStatus((s) => (s === "loading" ? "error" : s)); // keep showing last data if we already had some
       return false;
     }
   }
 
-  // on load: try the live feed, fall back to manual/seed (also the file:// case)
+  // on load + on an interval: pull the live feed (faster when a match is in play)
+  useEffect(() => { pull(); }, []);
   useEffect(() => {
-    let alive = true;
-    (async () => {
-      const ok = await pull();
-      if (!ok && alive) { setMode("manual"); setMatchesState(loadMatches()); }
-    })();
-    return () => { alive = false; };
-  }, []);
-
-  // poll while live — faster when a match is in play, slower otherwise
-  useEffect(() => {
-    if (mode !== "live") return;
     const anyLive = matches.some((m) => m.status === "live");
     const every = anyLive ? 60000 : 300000;
     const t = setInterval(pull, every);
     return () => clearInterval(t);
-  }, [mode, matches]);
-
-  function useManual() { setMode("manual"); setMatchesState(loadMatches()); }
-  function useLive() { setMode("loading"); pull().then((ok) => { if (!ok) setMode("manual"); }); }
+  }, [matches]);
 
   const standings = useMemo(() => WCSc.standings(matches), [matches]);
   const maxPts = Math.max(1, ...standings.map((s) => s.points));
@@ -1040,7 +1013,7 @@ function App() {
         </div>
         <div className="top-actions">
           {waitingCount > 0 && <span className="wait-pill">{waitingCount} awaiting</span>}
-          <SourceChip mode={mode} updated={updated} feedErr={feedErr} onLive={useLive} onManual={useManual} />
+          <SourceChip status={status} updated={updated} feedErr={feedErr} onRefresh={pull} />
           <button className="ghost-btn" onClick={() => setHiw(true)}>How it works</button>
           <button className="gear-btn" onClick={() => setAdmin(true)} title="Match control">⚙</button>
         </div>
@@ -1053,8 +1026,8 @@ function App() {
 
       {pick && <Portfolio player={pick} matches={matches} rank={pickRank} onClose={() => setPick(null)} />}
       {hiw && <HowItWorks onClose={() => setHiw(false)} />}
-      {admin && <Admin matches={matches} setMatches={setMatches} live={mode === "live"}
-        onReset={mode === "live" ? pull : reset} onClose={() => setAdmin(false)} />}
+      {admin && <Admin matches={matches} setMatches={setMatches} live={true}
+        onReset={pull} onClose={() => setAdmin(false)} />}
     </div>
   );
 }
