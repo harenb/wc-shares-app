@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>The Exchange — WC26 Share League</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --bg:oklch(0.16 0.012 255);
+  --bg2:oklch(0.19 0.013 255);
+  --panel:oklch(0.215 0.014 255);
+  --panel2:oklch(0.255 0.015 255);
+  --card:oklch(0.235 0.015 255);
+  --line:oklch(0.33 0.016 255);
+  --line2:oklch(0.4 0.018 255);
+  --text:oklch(0.96 0.004 255);
+  --muted:oklch(0.72 0.012 255);
+  --faint:oklch(0.55 0.012 255);
+  --green:oklch(0.8 0.16 152);
+  --gold:oklch(0.85 0.13 88);
+  --red:oklch(0.68 0.19 25);
+  --blue:oklch(0.78 0.1 245);
+  --mono:"JetBrains Mono",ui-monospace,monospace;
+  --disp:"Anton",sans-serif;
+  --ui:"Archivo",system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:
+    radial-gradient(1200px 600px at 80% -10%, oklch(0.24 0.03 255 / .5), transparent 60%),
+    var(--bg);
+  color:var(--text);
+  font-family:var(--ui);
+  -webkit-font-smoothing:antialiased;
+  font-size:15px;
+}
+#root{height:100%}
+.app{display:flex;flex-direction:column;height:100vh;min-height:0}
+button{font-family:inherit;cursor:pointer;color:inherit;border:none;background:none}
+h2,h3{font-weight:700;letter-spacing:-0.01em}
+
+/* ---------- TOPBAR ---------- */
+.topbar{
+  display:flex;align-items:center;gap:24px;
+  padding:14px 22px;border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg, var(--bg2), var(--bg));
+  flex:0 0 auto;
+}
+.wordmark{flex:0 0 auto}
+.wm-main{font-family:var(--disp);font-size:26px;letter-spacing:0.04em;line-height:.9}
+.wm-sub{font-family:var(--mono);font-size:10px;letter-spacing:0.22em;color:var(--muted);margin-top:4px}
+
+.ticker{flex:1 1 auto;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);min-width:0}
+.tk-track{display:flex;width:max-content;animation:scroll 38s linear infinite}
+.tk-strip{display:flex;gap:34px;padding-right:34px}
+.tk{font-family:var(--mono);font-size:12px;color:var(--muted);white-space:nowrap;display:inline-flex;align-items:center;gap:8px;letter-spacing:0.02em}
+.tk.gold{color:var(--gold)}
+.tk.green{color:var(--green)}
+.tk.faint{color:var(--faint)}
+@keyframes scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+.top-actions{flex:0 0 auto;display:flex;align-items:center;gap:10px}
+.live-pill{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11px;letter-spacing:0.08em;
+  color:var(--green);border:1px solid color-mix(in oklch,var(--green),transparent 65%);
+  background:color-mix(in oklch,var(--green),transparent 88%);padding:5px 10px;border-radius:999px;text-transform:uppercase}
+.ghost-btn{font-size:12.5px;font-weight:600;color:var(--muted);padding:7px 12px;border:1px solid var(--line);border-radius:8px}
+.ghost-btn:hover{color:var(--text);border-color:var(--line2)}
+.gear-btn{font-size:17px;color:var(--muted);width:36px;height:36px;border:1px solid var(--line);border-radius:8px;display:grid;place-items:center}
+.gear-btn:hover{color:var(--text);border-color:var(--line2);transform:rotate(45deg);transition:transform .3s}
+
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 0 color-mix(in oklch,var(--green),transparent 40%);animation:pulse 1.6s ease-out infinite;flex:0 0 auto}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in oklch,var(--green),transparent 30%)}70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+
+/* ---------- LAYOUT ---------- */
+.layout{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(330px,0.92fr) 1.55fr;gap:18px;padding:18px 22px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.panel-head{display:flex;align-items:baseline;justify-content:space-between;padding:16px 18px 12px;border-bottom:1px solid var(--line)}
+.panel-head h2{font-size:18px;text-transform:uppercase;letter-spacing:0.06em}
+.panel-sub{font-family:var(--mono);font-size:10.5px;color:var(--faint);letter-spacing:0.08em;text-transform:uppercase}
+
+/* ---------- STANDINGS ---------- */
+.standings{min-height:0}
+.srows{flex:1 1 auto;overflow:auto;padding:8px}
+.srow{display:grid;grid-template-columns:38px 1fr auto;align-items:center;gap:12px;width:100%;text-align:left;
+  padding:11px 12px;border-radius:10px;transition:background .12s}
+.srow:hover{background:var(--panel2)}
+.srank{font-family:var(--disp);font-size:22px;color:var(--faint);text-align:center;line-height:1}
+.rank-1 .srank{color:var(--gold)}
+.rank-2 .srank,.rank-3 .srank{color:var(--muted)}
+.smain{display:flex;flex-direction:column;gap:7px;min-width:0}
+.sname{font-weight:700;font-size:15.5px;letter-spacing:-0.01em}
+.rank-1 .sname{color:var(--gold)}
+.sbar{position:relative;height:5px;background:var(--bg);border-radius:3px;overflow:hidden}
+.sbar-fill{position:absolute;left:0;top:0;height:100%;background:var(--gold);border-radius:3px}
+.sbar-pending{position:absolute;top:0;height:100%;background:repeating-linear-gradient(90deg,var(--green),var(--green) 3px,transparent 3px,transparent 6px);opacity:.8;border-radius:3px}
+.spts{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:1px}
+.spts-num{font-family:var(--mono);font-weight:700;font-size:19px;letter-spacing:-0.02em}
+.rank-1 .spts-num{color:var(--gold)}
+.spts-pending{font-family:var(--mono);font-size:11px;color:var(--green)}
+.standings-foot{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:11px 16px;border-top:1px solid var(--line);font-family:var(--mono);font-size:10.5px;color:var(--faint);letter-spacing:0.04em}
+.dot-key{width:9px;height:9px;border-radius:2px;display:inline-block;margin-left:6px}
+.dot-key.gold{background:var(--gold)}
+.dot-key.green{background:var(--green)}
+.foot-hint{margin-left:auto;color:var(--faint)}
+
+/* ---------- MATCHES ---------- */
+.matches{min-height:0}
+.matches-scroll{flex:1 1 auto;overflow:auto;padding:16px 18px 22px}
+.msection{margin-bottom:22px}
+.msection:last-child{margin-bottom:0}
+.msection-head{font-family:var(--mono);font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:var(--muted);
+  display:flex;align-items:center;gap:9px;margin-bottom:12px;padding-bottom:7px;border-bottom:1px solid var(--line)}
+.msection-head.green{color:var(--green)}
+.msection-head.gold{color:var(--gold)}
+.msection-head.blue{color:var(--blue)}
+.msection-n{font-size:10px;color:var(--faint);border:1px solid var(--line);border-radius:999px;padding:1px 7px}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+
+.mcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.mcard.live{border-color:color-mix(in oklch,var(--green),transparent 60%);box-shadow:inset 0 0 0 1px color-mix(in oklch,var(--green),transparent 80%)}
+.mcard-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mcard-meta{font-family:var(--mono);font-size:10px;color:var(--faint);letter-spacing:0.04em;text-align:right}
+.badge{font-family:var(--mono);font-size:10px;letter-spacing:0.1em;text-transform:uppercase;padding:4px 9px;border-radius:6px;display:inline-flex;align-items:center;gap:6px;font-weight:500}
+.badge.final{background:color-mix(in oklch,var(--gold),transparent 88%);color:var(--gold)}
+.badge.live{background:color-mix(in oklch,var(--green),transparent 86%);color:var(--green)}
+.badge.upcoming{background:var(--panel2);color:var(--muted)}
+.badge .minute{font-weight:700}
+
+/* scoreline */
+.scoreline{display:flex;flex-direction:column;gap:6px}
+.team-row{display:flex;align-items:center;gap:10px;padding:5px 2px}
+.team-row .team-name{flex:1 1 auto;font-weight:600;font-size:15px}
+.team-row.won .team-name{color:var(--text)}
+.team-row.lost{opacity:.5}
+.team-row.won .score-num{color:var(--gold)}
+.score-num{font-family:var(--disp);font-size:30px;line-height:.8;letter-spacing:0.02em}
+.score-sep{font-family:var(--mono);font-size:10px;color:var(--faint);text-transform:uppercase;letter-spacing:0.15em;padding-left:30px}
+
+/* team chip */
+.chip{display:inline-flex;align-items:center;gap:7px;flex:0 0 auto}
+.chip-dot{width:10px;height:10px;border-radius:3px;flex:0 0 auto}
+.chip-flag{width:21px;height:14px;border-radius:2.5px;object-fit:cover;flex:0 0 auto;box-shadow:0 0 0 1px oklch(1 0 0 / .12);background:var(--line)}
+.chip-code{font-family:var(--mono);font-weight:700;font-size:12px;letter-spacing:0.06em}
+
+/* ownership */
+.own-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;border-top:1px dashed var(--line);padding-top:12px}
+.own-col{min-width:0}
+.own-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+.own-total{font-family:var(--mono);font-size:9.5px;color:var(--faint);letter-spacing:0.05em}
+.own-list{display:flex;flex-direction:column;gap:6px}
+.own-row{position:relative;display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:6px;background:var(--bg);overflow:hidden}
+.own-bar{position:absolute;left:0;top:0;height:100%;opacity:.22}
+.own-name{position:relative;font-size:12.5px;font-weight:500;flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.own-pct{position:relative;font-family:var(--mono);font-size:12px;font-weight:700}
+.own-empty{font-size:11px;color:var(--faint);font-style:italic;padding:4px 0}
+
+/* distribution */
+.dist{border-top:1px dashed var(--line);padding-top:11px}
+.dist-head{font-family:var(--mono);font-size:10px;color:var(--faint);letter-spacing:0.04em;margin-bottom:9px;text-transform:uppercase}
+.dist-rows{display:flex;flex-wrap:wrap;gap:6px}
+.dist-row{display:inline-flex;align-items:center;gap:7px;background:var(--bg);border-radius:6px;padding:4px 9px}
+.dist-name{font-size:12.5px;font-weight:600}
+.dist-val{font-family:var(--mono);font-size:12.5px;font-weight:700;color:var(--gold)}
+
+/* ---------- MODAL ---------- */
+.modal-backdrop{position:fixed;inset:0;background:oklch(0.1 0.01 255 / .66);backdrop-filter:blur(4px);display:grid;place-items:center;z-index:50;padding:24px;animation:fade .15s ease}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.modal{background:var(--panel);border:1px solid var(--line2);border-radius:16px;width:min(560px,100%);max-height:86vh;overflow:auto;box-shadow:0 30px 80px oklch(0 0 0 / .5);animation:rise .2s cubic-bezier(.2,.8,.2,1)}
+.modal.narrow{width:min(460px,100%)}
+@keyframes rise{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
+.modal-head{display:flex;align-items:flex-start;gap:14px;padding:20px 22px 14px;border-bottom:1px solid var(--line)}
+.modal-head h3{font-size:23px}
+.modal-rank{font-family:var(--mono);font-size:11px;color:var(--gold);letter-spacing:0.1em;margin-bottom:2px}
+.modal-totals{margin-left:auto;text-align:right}
+.mt-pts{font-family:var(--disp);font-size:30px;line-height:.9;color:var(--gold)}
+.mt-pts span{font-family:var(--mono);font-size:11px;color:var(--faint);margin-left:5px;letter-spacing:0.06em}
+.mt-pending{font-family:var(--mono);font-size:12px;color:var(--green);margin-top:3px}
+.modal-x{font-size:15px;color:var(--faint);width:30px;height:30px;border-radius:8px;flex:0 0 auto}
+.modal-x:hover{color:var(--text);background:var(--panel2)}
+.modal-sub{font-family:var(--mono);font-size:11px;color:var(--faint);letter-spacing:0.04em;padding:12px 22px 4px}
+.port-rows{padding:6px 16px 18px;display:flex;flex-direction:column;gap:2px}
+.port-row{display:grid;grid-template-columns:auto 1fr auto 110px auto;align-items:center;gap:12px;padding:9px 10px;border-radius:9px}
+.port-row:hover{background:var(--panel2)}
+.port-team{font-weight:600;font-size:14px}
+.port-shares{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.port-own{font-family:var(--mono);font-size:11px;color:var(--faint)}
+.port-barwrap{position:relative;height:7px;background:var(--bg);border-radius:4px;overflow:hidden}
+.port-bar{position:absolute;left:0;top:0;height:100%;border-radius:4px}
+.port-bar.pending{background:repeating-linear-gradient(90deg,var(--green),var(--green) 3px,transparent 3px,transparent 6px)!important;opacity:.85}
+.port-pts{font-family:var(--mono);font-weight:700;font-size:15px;text-align:right}
+.port-pts em{display:block;font-style:normal;font-size:11px;color:var(--green);font-weight:500}
+
+/* how it works */
+.hiw{padding:18px 22px 24px;font-size:14px;line-height:1.6;color:var(--muted)}
+.hiw b{color:var(--text)}
+.hiw p{margin-bottom:14px}
+.hiw-block,.hiw-eg{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:12px}
+.hiw-label{font-family:var(--mono);font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:var(--faint);margin-bottom:10px}
+.hiw ul{list-style:none;display:flex;flex-direction:column;gap:6px}
+.hiw li{font-size:13.5px}
+.hiw-pots{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.hiw-pot{display:flex;justify-content:space-between;font-family:var(--mono);font-size:12px;background:var(--panel);border-radius:6px;padding:6px 10px}
+.hiw-pot b{color:var(--gold)}
+.hiw-eg p{margin:0}
+
+/* ---------- DRAWER (admin) ---------- */
+.drawer-backdrop{position:fixed;inset:0;background:oklch(0.1 0.01 255 / .5);backdrop-filter:blur(3px);z-index:60;display:flex;justify-content:flex-end;animation:fade .15s ease}
+.drawer{width:min(440px,100%);height:100%;background:var(--panel);border-left:1px solid var(--line2);display:flex;flex-direction:column;box-shadow:-30px 0 80px oklch(0 0 0 / .5);animation:slidein .25s cubic-bezier(.2,.8,.2,1)}
+@keyframes slidein{from{transform:translateX(40px);opacity:.4}to{transform:none;opacity:1}}
+.drawer-head{display:flex;align-items:flex-start;justify-content:space-between;padding:20px 20px 16px;border-bottom:1px solid var(--line)}
+.drawer-head h3{font-size:19px}
+.drawer-sub{font-family:var(--mono);font-size:10.5px;color:var(--faint);letter-spacing:0.04em}
+.drawer-rows{flex:1 1 auto;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.ar{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 13px;display:flex;flex-direction:column;gap:10px}
+.ar.live{border-color:color-mix(in oklch,var(--green),transparent 62%)}
+.ar-teams{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:14px;font-weight:700}
+.ar-v{color:var(--faint);font-weight:400}
+.ar-round{margin-left:auto;background:var(--panel2);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:4px 6px;font-family:var(--ui);font-size:11px}
+.ar-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ar-seg{display:flex;background:var(--panel2);border-radius:8px;padding:3px;gap:2px}
+.seg{font-family:var(--mono);font-size:11px;letter-spacing:0.04em;padding:5px 11px;border-radius:6px;color:var(--faint);font-weight:500}
+.seg.on{color:var(--bg);font-weight:700}
+.seg.on.live{background:var(--green)}
+.seg.on.final{background:var(--gold)}
+.seg.on.upcoming{background:var(--muted)}
+.ar-score{display:flex;align-items:center;gap:6px}
+.ar-score input,.ar-min input{width:46px;background:var(--panel2);border:1px solid var(--line);border-radius:6px;color:var(--text);font-family:var(--mono);font-size:15px;font-weight:700;text-align:center;padding:5px 2px}
+.ar-score span{color:var(--faint);font-family:var(--mono)}
+.ar-min{display:flex;align-items:center;gap:3px;color:var(--green);font-family:var(--mono)}
+.ar-min input{width:42px;color:var(--green)}
+input:focus{outline:none;border-color:var(--line2)}
+.drawer-foot{flex:0 0 auto;padding:14px;border-top:1px solid var(--line)}
+.reset-btn{width:100%;padding:10px;border:1px solid var(--line);border-radius:9px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.reset-btn:hover{color:var(--red);border-color:color-mix(in oklch,var(--red),transparent 60%)}
+
+/* ---------- DATA SOURCE CHIP ---------- */
+.src-chip{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11px;letter-spacing:0.08em;
+  padding:6px 11px;border-radius:999px;border:1px solid var(--line);color:var(--muted);text-transform:uppercase}
+.src-chip.live{color:var(--green);border-color:color-mix(in oklch,var(--green),transparent 65%);background:color-mix(in oklch,var(--green),transparent 88%)}
+.src-chip.manual:hover{color:var(--text);border-color:var(--line2)}
+.src-chip.loading{color:var(--faint)}
+.src-time{color:var(--faint)}
+.ar-note{font-family:var(--mono);font-size:10.5px;color:var(--faint);line-height:1.5;background:var(--bg);
+  border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+
+/* ---------- RESPONSIVE ---------- */
+@media (max-width:920px){
+  .layout{grid-template-columns:1fr;overflow:auto}
+  .panel{min-height:auto}
+  .srows,.matches-scroll{overflow:visible}
+  .ticker{display:none}
+}
+@media (max-width:560px){
+  .topbar{flex-wrap:wrap;gap:14px}
+  .wm-main{font-size:22px}
+  .port-row{grid-template-columns:auto 1fr auto;row-gap:6px}
+  .port-own,.port-barwrap{display:none}
+}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:6px;border:2px solid var(--bg)}
+::-webkit-scrollbar-track{background:transparent}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" crossorigin="anonymous"></script>
+
+<!-- ============================================================
+     WC26 SHARE LEAGUE — SEED DATA
+     ------------------------------------------------------------
+     This is the source of truth. To use your real Excel data:
+     1. Replace PLAYERS with your players' names.
+     2. Replace SHARES so each player's allocation sums to 100.
+     3. Replace MATCHES with your fixtures.
+     Everything else (ownership %, points, standings) is computed.
+     ============================================================ -->
+<script>
+window.WC = (function () {
+  /* ---- League meta ---- */
+  const LEAGUE = {
+    name: "THE EXCHANGE",
+    tagline: "WORLD CUP 2026 · SHARE LEAGUE",
+    sharesPerPlayer: 100,
+  };
+
+  /* ---- Players (from WC Stock Picks - Input data.csv) ---- */
+  const PLAYERS = [
+    "Haren", "Jacob", "Hugo G", "Kenan", "Leif", "Jelani", "Walker",
+  ];
+
+  /* ---- Teams (code, name, accent = kit colour for a small chip) ---- */
+  const TEAMS = {
+    ARG: { name: "Argentina",   c: "#7BA9DE", iso: "ar" },
+    ESP: { name: "Spain",       c: "#D23B43", iso: "es" },
+    FRA: { name: "France",      c: "#3B5BA9", iso: "fr" },
+    ENG: { name: "England",     c: "#D9E0EA", iso: "gb-eng" },
+    POR: { name: "Portugal",    c: "#8B2230", iso: "pt" },
+    BRA: { name: "Brazil",      c: "#E6C82E", iso: "br" },
+    MAR: { name: "Morocco",     c: "#2E7E4C", iso: "ma" },
+    NED: { name: "Netherlands", c: "#EF7C2E", iso: "nl" },
+    BEL: { name: "Belgium",     c: "#D6A92E", iso: "be" },
+    GER: { name: "Germany",     c: "#C7CCD4", iso: "de" },
+    CRO: { name: "Croatia",     c: "#D44A50", iso: "hr" },
+    COL: { name: "Colombia",    c: "#F4C430", iso: "co" },
+    MEX: { name: "Mexico",      c: "#2E8E55", iso: "mx" },
+    SEN: { name: "Senegal",     c: "#2E9B57", iso: "sn" },
+    URU: { name: "Uruguay",     c: "#5C9CE6", iso: "uy" },
+    USA: { name: "USA",         c: "#3658A0", iso: "us" },
+    JPN: { name: "Japan",       c: "#2E3C8E", iso: "jp" },
+    SUI: { name: "Switzerland", c: "#D8232A", iso: "ch" },
+    IRN: { name: "Iran",        c: "#1F9E4A", iso: "ir" },
+    DEN: { name: "Denmark",     c: "#C8102E", iso: "dk" },
+    TUR: { name: "Turkey",      c: "#E30A17", iso: "tr" },
+    ECU: { name: "Ecuador",     c: "#F4C430", iso: "ec" },
+    AUT: { name: "Austria",     c: "#ED2939", iso: "at" },
+    NOR: { name: "Norway",      c: "#BA0C2F", iso: "no" },
+    CZE: { name: "Czechia",     c: "#3B5BA9", iso: "cz" },
+    PAR: { name: "Paraguay",    c: "#C0414B", iso: "py" },
+    ALG: { name: "Algeria",     c: "#1F7A4C", iso: "dz" },
+    EGY: { name: "Egypt",       c: "#C8102E", iso: "eg" },
+  };
+
+  /* ---- Ownership: each value is a player's % stake in that team.
+     For every team, the stakes of its owners add up to 100%.
+     (Loaded from WC Stock Picks - Input data.csv. The scoring engine
+     reads these directly as the weights that split each team's pot.) ---- */
+  const SHARES = {
+    "Haren":  { ARG: 14.29, ESP: 26.67, FRA: 20.78, ENG: 20.31, POR: 27.03, BRA: 20.00, MAR: 26.00, CRO: 45.45, JPN: 18.52 },
+    "Jacob":  { ENG: 31.25, MAR: 40.00, BEL: 55.56, SEN: 76.92, USA: 50.00, JPN: 37.04, TUR: 38.46 },
+    "Hugo G": { POR: 18.92, NED: 33.33, GER: 33.33, CRO: 54.55, MEX: 37.50, SEN: 23.08, URU: 100.00, SUI: 41.18, TUR: 23.08, ECU: 41.18, AUT: 100.00, NOR: 100.00, CZE: 100.00, PAR: 100.00, ALG: 100.00, EGY: 100.00 },
+    "Kenan":  { ARG: 17.86, ESP: 6.67, FRA: 12.99, ENG: 15.63, POR: 13.51, BRA: 10.00, MAR: 20.00, NED: 20.83, BEL: 27.78, GER: 16.67, SUI: 58.82, TUR: 38.46, ECU: 58.82 },
+    "Leif":   { ARG: 26.79, ESP: 26.67, FRA: 25.97, BRA: 30.00, COL: 45.45, MEX: 62.50, USA: 50.00 },
+    "Jelani": { ARG: 28.57, ESP: 24.00, FRA: 27.27, ENG: 18.75, POR: 18.92, BRA: 24.00, NED: 12.50, BEL: 16.67, GER: 20.00, COL: 9.09 },
+    "Walker": { ARG: 12.50, ESP: 16.00, FRA: 12.99, ENG: 14.06, POR: 21.62, BRA: 16.00, MAR: 14.00, NED: 33.33, GER: 30.00, COL: 45.45, JPN: 44.44 },
+  };
+
+  /* ---- Scoring config ----
+     A WIN pays the pot for that round, split by ownership %.
+     A DRAW pays pot * drawFactor to EACH team's owners.
+     A LOSS pays 0. */
+  const SCORING = {
+    roundPots: {
+      group: 100,
+      r32: 150,
+      r16: 200,
+      qf: 300,
+      sf: 400,
+      third: 100,
+      final: 500,
+    },
+    roundLabels: {
+      group: "Group Stage",
+      r32: "Round of 32",
+      r16: "Round of 16",
+      qf: "Quarter-final",
+      sf: "Semi-final",
+      third: "Third place",
+      final: "Final",
+    },
+    drawFactor: 0.5,
+  };
+
+  /* ---- Matches ----
+     status: "final" | "live" | "upcoming"
+     round:  key from SCORING.roundPots
+     when:   display string for upcoming kickoff
+  */
+  const MATCHES = [
+    // ---- LIVE ----
+    { id: "m08", round: "group", status: "live", minute: 69, a: "USA", b: "PAR", sa: 1, sb: 1, group: "Group D" },
+
+    // ---- UPCOMING ----
+    { id: "m09", round: "group", status: "upcoming", a: "FRA", b: "ESP", when: "Today · 21:00", group: "Group A" },
+    { id: "m10", round: "group", status: "upcoming", a: "ARG", b: "NED", when: "Tomorrow · 18:00", group: "Group C" },
+    { id: "m11", round: "group", status: "upcoming", a: "ENG", b: "GER", when: "Tomorrow · 21:00", group: "Group B" },
+    { id: "m12", round: "group", status: "upcoming", a: "BRA", b: "POR", when: "Sun · 18:00", group: "Group E" },
+
+    // ---- FINAL (matchday 1) ----
+    { id: "m01", round: "group", status: "final", a: "FRA", b: "SEN", sa: 3, sb: 1, group: "Group A" },
+    { id: "m02", round: "group", status: "final", a: "ARG", b: "MEX", sa: 2, sb: 0, group: "Group C" },
+    { id: "m03", round: "group", status: "final", a: "NED", b: "BRA", sa: 2, sb: 1, group: "Group E" },
+    { id: "m04", round: "group", status: "final", a: "ESP", b: "JPN", sa: 3, sb: 1, group: "Group F" },
+    { id: "m05", round: "group", status: "final", a: "ENG", b: "CRO", sa: 2, sb: 1, group: "Group B" },
+    { id: "m06", round: "group", status: "final", a: "POR", b: "MAR", sa: 1, sb: 1, group: "Group H" },
+    { id: "m07", round: "group", status: "final", a: "GER", b: "BEL", sa: 2, sb: 0, group: "Group G" },
+  ];
+
+  return { LEAGUE, PLAYERS, TEAMS, SHARES, SCORING, MATCHES };
+})();
+</script>
+
+<!-- ============================================================
+     WC26 SHARE LEAGUE — SCORING ENGINE (pure functions)
+     ============================================================ -->
+<script>
+window.WCScore = (function () {
+  const { PLAYERS, TEAMS, SHARES, SCORING } = window.WC;
+
+  /* Total shares invested in a team across all players */
+  function teamTotal(teamCode) {
+    let t = 0;
+    for (const p of PLAYERS) t += (SHARES[p] && SHARES[p][teamCode]) || 0;
+    return t;
+  }
+
+  /* Ownership of a team: [{player, shares, pct}] sorted desc, pct 0..1 */
+  function ownership(teamCode) {
+    const total = teamTotal(teamCode);
+    const rows = [];
+    for (const p of PLAYERS) {
+      const s = (SHARES[p] && SHARES[p][teamCode]) || 0;
+      if (s > 0) rows.push({ player: p, shares: s, pct: total ? s / total : 0 });
+    }
+    rows.sort((x, y) => y.shares - x.shares);
+    return { total, rows };
+  }
+
+  /* Outcome of a match given its scores: "A" | "B" | "draw" | null */
+  function outcome(m) {
+    if (m.sa == null || m.sb == null) return null;
+    if (m.sa > m.sb) return "A";
+    if (m.sb > m.sa) return "B";
+    return "draw";
+  }
+
+  /* Points distributed by a match -> { player: pts }.
+     Works for any match that has scores (used for final + live projection). */
+  function distribute(m) {
+    const out = outcome(m);
+    const pot = SCORING.roundPots[m.round] || SCORING.roundPots.group;
+    const result = {};
+    if (out == null) return result;
+
+    function payTeam(teamCode, amount) {
+      const { rows } = ownership(teamCode);
+      for (const r of rows) {
+        result[r.player] = (result[r.player] || 0) + amount * r.pct;
+      }
+    }
+
+    if (out === "A") payTeam(m.a, pot);
+    else if (out === "B") payTeam(m.b, pot);
+    else {
+      const dp = pot * SCORING.drawFactor;
+      payTeam(m.a, dp);
+      payTeam(m.b, dp);
+    }
+    return result;
+  }
+
+  /* Standings from a set of matches.
+     Returns [{player, points, pending, total, rank}] sorted by points desc.
+     - points  = confirmed (from final matches)
+     - pending = projected from live matches (provisional scores) */
+  function standings(matches) {
+    const confirmed = {}, pending = {};
+    for (const p of PLAYERS) { confirmed[p] = 0; pending[p] = 0; }
+
+    for (const m of matches) {
+      if (m.status === "final") {
+        const d = distribute(m);
+        for (const p in d) confirmed[p] += d[p];
+      } else if (m.status === "live") {
+        const d = distribute(m);
+        for (const p in d) pending[p] += d[p];
+      }
+    }
+
+    const arr = PLAYERS.map((p) => ({
+      player: p,
+      points: confirmed[p],
+      pending: pending[p],
+      total: confirmed[p] + pending[p],
+    }));
+    arr.sort((a, b) => b.points - a.points || b.pending - a.pending || a.player.localeCompare(b.player));
+    arr.forEach((r, i) => (r.rank = i + 1));
+    return arr;
+  }
+
+  /* A single player's portfolio with points earned per team. */
+  function portfolio(player, matches) {
+    const holdings = Object.keys(SHARES[player] || {}).map((team) => {
+      const own = ownership(team);
+      const me = own.rows.find((r) => r.player === player);
+      return {
+        team,
+        shares: SHARES[player][team],
+        pct: me ? me.pct : 0,
+        teamTotal: own.total,
+        points: 0,
+        pending: 0,
+      };
+    });
+    const byTeam = Object.fromEntries(holdings.map((h) => [h.team, h]));
+
+    // attribute match points back to the team that earned them
+    for (const m of matches) {
+      if (m.status !== "final" && m.status !== "live") continue;
+      const out = outcome(m);
+      if (out == null) continue;
+      const pot = SCORING.roundPots[m.round] || SCORING.roundPots.group;
+      const target = m.status === "final" ? "points" : "pending";
+      const add = (team, amount) => {
+        if (!byTeam[team]) return;
+        const own = ownership(team);
+        const me = own.rows.find((r) => r.player === player);
+        if (me) byTeam[team][target] += amount * me.pct;
+      };
+      if (out === "A") add(m.a, pot);
+      else if (out === "B") add(m.b, pot);
+      else { const dp = pot * SCORING.drawFactor; add(m.a, dp); add(m.b, dp); }
+    }
+
+    holdings.sort((a, b) => b.shares - a.shares);
+    const totalShares = holdings.reduce((s, h) => s + h.shares, 0);
+    const totalPoints = holdings.reduce((s, h) => s + h.points, 0);
+    const totalPending = holdings.reduce((s, h) => s + h.pending, 0);
+    return { player, holdings, totalShares, totalPoints, totalPending };
+  }
+
+  return { teamTotal, ownership, outcome, distribute, standings, portfolio };
+})();
+</script>
+
+<!-- ============================================================
+     WC26 SHARE LEAGUE — UI COMPONENTS
+     ============================================================ -->
+<script type="text/babel">
+/* ---------- small helpers ---------- */
+function pts(n) { return Math.round(n); }
+function pct(n) { return Math.round(n * 100); }
+
+function TeamChip({ code, size }) {
+  const { TEAMS } = window.WC;
+  const t = TEAMS[code] || { name: code, c: "#888" };
+  return (
+    <span className={"chip " + (size || "")}>
+      {t.iso
+        ? <img className="chip-flag" src={"https://flagcdn.com/" + t.iso + ".svg"} alt={code} loading="lazy" />
+        : <span className="chip-dot" style={{ background: t.c }}></span>}
+      <span className="chip-code">{code}</span>
+    </span>
+  );
+}
+
+/* ---------- STANDINGS ---------- */
+function Standings({ rows, onPick, maxPts }) {
+  return (
+    <section className="panel standings">
+      <div className="panel-head">
+        <h2>Standings</h2>
+        <span className="panel-sub">{rows.length} players</span>
+      </div>
+      <div className="srows">
+        {rows.map((r) => {
+          const w = maxPts ? Math.max(2, (r.points / maxPts) * 100) : 0;
+          const wp = maxPts ? (r.pending / maxPts) * 100 : 0;
+          return (
+            <button key={r.player} className={"srow rank-" + r.rank} onClick={() => onPick(r.player)}>
+              <span className="srank">{r.rank}</span>
+              <span className="smain">
+                <span className="sname">{r.player}</span>
+                <span className="sbar">
+                  <span className="sbar-fill" style={{ width: w + "%" }}></span>
+                  {r.pending > 0 && (
+                    <span className="sbar-pending" style={{ width: wp + "%", left: w + "%" }}></span>
+                  )}
+                </span>
+              </span>
+              <span className="spts">
+                <span className="spts-num">{pts(r.points)}</span>
+                {r.pending > 0 && <span className="spts-pending">+{pts(r.pending)}</span>}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="standings-foot">
+        <span className="dot-key gold"></span> points
+        <span className="dot-key green"></span> live (pending)
+        <span className="foot-hint">click a player ↗</span>
+      </div>
+    </section>
+  );
+}
+
+/* ---------- OWNERSHIP breakdown (one team column) ---------- */
+function OwnCol({ code }) {
+  const { TEAMS } = window.WC;
+  const WCS = window.WCScore;
+  const { rows, total } = WCS.ownership(code);
+  const t = TEAMS[code];
+  return (
+    <div className="own-col">
+      <div className="own-head">
+        <TeamChip code={code} />
+        <span className="own-total">{rows.length} {rows.length === 1 ? "owner" : "owners"}</span>
+      </div>
+      <div className="own-list">
+        {rows.length === 0 && <div className="own-empty">no owners</div>}
+        {rows.map((r) => (
+          <div className="own-row" key={r.player}>
+            <span className="own-bar" style={{ width: pct(r.pct) + "%", background: t.c }}></span>
+            <span className="own-name">{r.player}</span>
+            <span className="own-pct">{pct(r.pct)}%</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- DISTRIBUTION (points paid by a final match) ---------- */
+function DistList({ m }) {
+  const { TEAMS, SCORING } = window.WC;
+  const WCS = window.WCScore;
+  const d = WCS.distribute(m);
+  const rows = Object.keys(d).map((p) => ({ player: p, v: d[p] }))
+    .filter((r) => r.v >= 0.5).sort((a, b) => b.v - a.v);
+  const out = WCS.outcome(m);
+  const winLabel = out === "draw" ? "Draw — both sides paid" : `${TEAMS[out === "A" ? m.a : m.b].name} won`;
+  return (
+    <div className="dist">
+      <div className="dist-head">{winLabel} · pot {SCORING.roundPots[m.round]}</div>
+      <div className="dist-rows">
+        {rows.map((r) => (
+          <div className="dist-row" key={r.player}>
+            <span className="dist-name">{r.player}</span>
+            <span className="dist-val">+{pts(r.v)}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- SCOREBOARD line ---------- */
+function ScoreLine({ m, live }) {
+  const { TEAMS } = window.WC;
+  const WCS = window.WCScore;
+  const out = WCS.outcome(m);
+  const showScore = m.sa != null && m.sb != null;
+  return (
+    <div className="scoreline">
+      <div className={"team-row " + (out === "A" ? "won" : out === "B" ? "lost" : "")}>
+        <TeamChip code={m.a} />
+        <span className="team-name">{TEAMS[m.a].name}</span>
+        {showScore && <span className="score-num">{m.sa}</span>}
+      </div>
+      <div className="score-sep">{showScore ? "" : "vs"}</div>
+      <div className={"team-row " + (out === "B" ? "won" : out === "A" ? "lost" : "")}>
+        <TeamChip code={m.b} />
+        <span className="team-name">{TEAMS[m.b].name}</span>
+        {showScore && <span className="score-num">{m.sb}</span>}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- MATCH CARD ---------- */
+function MatchCard({ m }) {
+  const { SCORING } = window.WC;
+  if (m.status === "final") {
+    return (
+      <div className="mcard final">
+        <div className="mcard-top">
+          <span className="badge final">Full time</span>
+          <span className="mcard-meta">{m.group} · {SCORING.roundLabels[m.round]}</span>
+        </div>
+        <ScoreLine m={m} />
+        <DistList m={m} />
+      </div>
+    );
+  }
+  if (m.status === "live") {
+    return (
+      <div className="mcard live">
+        <div className="mcard-top">
+          <span className="badge live"><span className="live-dot"></span>Live <span className="minute">{m.minute}'</span></span>
+          <span className="mcard-meta">{m.group} · {SCORING.roundLabels[m.round]}</span>
+        </div>
+        <ScoreLine m={m} live />
+        <div className="own-grid">
+          <OwnCol code={m.a} />
+          <OwnCol code={m.b} />
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="mcard upcoming">
+      <div className="mcard-top">
+        <span className="badge upcoming">Upcoming</span>
+        <span className="mcard-meta">{m.when}</span>
+      </div>
+      <ScoreLine m={m} />
+      <div className="own-grid">
+        <OwnCol code={m.a} />
+        <OwnCol code={m.b} />
+      </div>
+    </div>
+  );
+}
+
+/* ---------- MATCHES PANEL ---------- */
+function Matches({ matches }) {
+  const live = matches.filter((m) => m.status === "live");
+  const upcoming = matches.filter((m) => m.status === "upcoming");
+  const final = matches.filter((m) => m.status === "final");
+  const Section = ({ title, items, accent }) => items.length === 0 ? null : (
+    <div className="msection">
+      <div className={"msection-head " + (accent || "")}>{title} <span className="msection-n">{items.length}</span></div>
+      <div className="mgrid">{items.map((m) => <MatchCard key={m.id} m={m} />)}</div>
+    </div>
+  );
+  return (
+    <section className="panel matches">
+      <div className="panel-head">
+        <h2>Matches</h2>
+        <span className="panel-sub">live ownership &amp; payouts</span>
+      </div>
+      <div className="matches-scroll">
+        <Section title="Live" items={live} accent="green" />
+        <Section title="Upcoming" items={upcoming} accent="blue" />
+        <Section title="Full Time" items={final} accent="gold" />
+      </div>
+    </section>
+  );
+}
+
+/* ---------- PORTFOLIO MODAL ---------- */
+function Portfolio({ player, matches, rank, onClose }) {
+  const { TEAMS } = window.WC;
+  const WCS = window.WCScore;
+  const p = WCS.portfolio(player, matches);
+  const maxPts = Math.max(1, ...p.holdings.map((h) => h.points + h.pending));
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-head">
+          <div>
+            <div className="modal-rank">#{rank}</div>
+            <h3>{player}</h3>
+          </div>
+          <div className="modal-totals">
+            <div className="mt-pts">{pts(p.totalPoints)}<span>pts</span></div>
+            {p.totalPending > 0 && <div className="mt-pending">+{pts(p.totalPending)} live</div>}
+          </div>
+          <button className="modal-x" onClick={onClose}>✕</button>
+        </div>
+        <div className="modal-sub">{p.holdings.length} teams owned</div>
+        <div className="port-rows">
+          {p.holdings.map((h) => {
+            const t = TEAMS[h.team];
+            return (
+              <div className="port-row" key={h.team}>
+                <TeamChip code={h.team} />
+                <span className="port-team">{t.name}</span>
+                <span className="port-own">{pct(h.pct)}% own</span>
+                <span className="port-barwrap">
+                  <span className="port-bar" style={{ width: (h.points / maxPts) * 100 + "%", background: t.c }}></span>
+                  {h.pending > 0 && <span className="port-bar pending" style={{ width: (h.pending / maxPts) * 100 + "%", left: (h.points / maxPts) * 100 + "%" }}></span>}
+                </span>
+                <span className="port-pts">{pts(h.points)}{h.pending > 0 && <em>+{pts(h.pending)}</em>}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+Object.assign(window, {
+  TeamChip, Standings, OwnCol, DistList, ScoreLine, MatchCard, Matches, Portfolio, pts, pct,
+});
+</script>
+
+<!-- ============================================================
+     WC26 SHARE LEAGUE — APP
+     ============================================================ -->
+<script type="text/babel">
+const { useState, useEffect, useMemo } = React;
+const { LEAGUE, TEAMS, SCORING, MATCHES } = window.WC;
+const WCSc = window.WCScore;
+const STORE_KEY = "wc26.matches.v1";
+
+/* ---- persistence ---- */
+function loadMatches() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) {
+      const saved = JSON.parse(raw);
+      // merge by id so new seed matches still appear
+      const map = Object.fromEntries(saved.map((m) => [m.id, m]));
+      return MATCHES.map((m) => ({ ...m, ...(map[m.id] || {}) }));
+    }
+  } catch (e) { /* ignore */ }
+  return MATCHES.map((m) => ({ ...m }));
+}
+function saveMatches(ms) {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(ms)); } catch (e) {}
+}
+
+/* ---- Ticker ---- */
+function Ticker({ matches, standings }) {
+  const items = [];
+  const leader = standings[0];
+  if (leader) items.push(<span key="ld" className="tk gold">▲ {leader.player} leads · {window.pts(leader.points)} pts</span>);
+  matches.filter((m) => m.status === "live").forEach((m) =>
+    items.push(<span key={m.id} className="tk green"><span className="live-dot"></span>LIVE {m.a} {m.sa}–{m.sb} {m.b} · {m.minute}'</span>));
+  matches.filter((m) => m.status === "final").forEach((m) =>
+    items.push(<span key={m.id} className="tk">FT · {m.a} {m.sa}–{m.sb} {m.b}</span>));
+  matches.filter((m) => m.status === "upcoming").forEach((m) =>
+    items.push(<span key={m.id} className="tk faint">{m.a} v {m.b} · {m.when}</span>));
+  const strip = <div className="tk-strip">{items}{items}</div>;
+  return <div className="ticker"><div className="tk-track">{strip}</div></div>;
+}
+
+/* ---- Scoring explainer ---- */
+function HowItWorks({ onClose }) {
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal narrow" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-head">
+          <h3>How scoring works</h3>
+          <button className="modal-x" onClick={onClose}>✕</button>
+        </div>
+        <div className="hiw">
+          <p>Every team's ownership is split among the players who picked it (each team's stakes add up to <b>100%</b>). When a team plays, it generates a <b>pot</b> of points that is split among its owners — in proportion to how much of that team each one holds.</p>
+          <div className="hiw-block">
+            <div className="hiw-label">Result &rarr; pot</div>
+            <ul>
+              <li><b>Win</b> — full pot for that round</li>
+              <li><b>Draw</b> — {Math.round(SCORING.drawFactor * 100)}% of the pot to <i>both</i> teams</li>
+              <li><b>Loss</b> — nothing</li>
+            </ul>
+          </div>
+          <div className="hiw-block">
+            <div className="hiw-label">Pot by round</div>
+            <div className="hiw-pots">
+              {Object.keys(SCORING.roundPots).map((k) => (
+                <div className="hiw-pot" key={k}><span>{SCORING.roundLabels[k]}</span><b>{SCORING.roundPots[k]}</b></div>
+              ))}
+            </div>
+          </div>
+          <div className="hiw-eg">
+            <div className="hiw-label">Example</div>
+            <p>France beat Senegal. France's pot is <b>100</b>. Jelani owns 27% of France, so Jelani earns <b>+27</b>; the rest is split among France's other owners.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---- Admin drawer ---- */
+const STATUSES = ["upcoming", "live", "final"];
+function Admin({ matches, setMatches, onReset, onClose, live }) {
+  function update(id, patch) {
+    setMatches(matches.map((m) => (m.id === id ? { ...m, ...patch } : m)));
+  }
+  const order = { live: 0, upcoming: 1, final: 2 };
+  const sorted = [...matches].sort((a, b) => order[a.status] - order[b.status]);
+  return (
+    <div className="drawer-backdrop" onClick={onClose}>
+      <div className="drawer" onClick={(e) => e.stopPropagation()}>
+        <div className="drawer-head">
+          <div>
+            <h3>Match Control</h3>
+            <span className="drawer-sub">{live ? "Live feed active · edits are temporary" : "Edit live · saves to this browser"}</span>
+          </div>
+          <button className="modal-x" onClick={onClose}>✕</button>
+        </div>
+        <div className="drawer-rows">
+          {live && <div className="ar-note">The live feed is driving these scores. Manual edits show instantly but are replaced on the next refresh — use them to correct the feed momentarily.</div>}
+          {sorted.map((m) => (
+            <div className={"ar " + m.status} key={m.id}>
+              <div className="ar-teams">
+                <b>{m.a}</b> <span className="ar-v">v</span> <b>{m.b}</b>
+                <select className="ar-round" value={m.round} onChange={(e) => update(m.id, { round: e.target.value })}>
+                  {Object.keys(SCORING.roundPots).map((k) => <option key={k} value={k}>{SCORING.roundLabels[k]}</option>)}
+                </select>
+              </div>
+              <div className="ar-controls">
+                <div className="ar-seg">
+                  {STATUSES.map((s) => (
+                    <button key={s} className={"seg " + (m.status === s ? "on " + s : "")}
+                      onClick={() => update(m.id, { status: s, ...(s !== "live" ? {} : { minute: m.minute || 1 }), ...((s !== "upcoming") && (m.sa == null) ? { sa: 0, sb: 0 } : {}) })}>
+                      {s === "final" ? "FT" : s === "live" ? "Live" : "Next"}
+                    </button>
+                  ))}
+                </div>
+                {m.status !== "upcoming" && (
+                  <div className="ar-score">
+                    <input type="number" min="0" value={m.sa ?? 0} onChange={(e) => update(m.id, { sa: +e.target.value })} />
+                    <span>–</span>
+                    <input type="number" min="0" value={m.sb ?? 0} onChange={(e) => update(m.id, { sb: +e.target.value })} />
+                  </div>
+                )}
+                {m.status === "live" && (
+                  <div className="ar-min">
+                    <input type="number" min="0" max="120" value={m.minute ?? 0} onChange={(e) => update(m.id, { minute: +e.target.value })} />
+                    <span>'</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="drawer-foot">
+          <button className="reset-btn" onClick={onReset}>{live ? "Refresh from live feed" : "Reset to seed data"}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---- Live feed ---- */
+const FEED_URL = "/api/matches";
+
+async function fetchFeed() {
+  const r = await fetch(FEED_URL, { cache: "no-store" });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  const data = await r.json();
+  if (data.error) throw new Error(data.error);
+  if (!Array.isArray(data.matches) || data.matches.length === 0) throw new Error("no fixtures");
+  return data;
+}
+
+/* ---- Data source indicator (live feed vs manual) ---- */
+function SourceChip({ mode, updated, feedErr, onLive, onManual }) {
+  if (mode === "loading") return <span className="src-chip loading">connecting…</span>;
+  if (mode === "live") {
+    const t = updated ? updated.toLocaleTimeString() : "";
+    return (
+      <button className="src-chip live" onClick={onManual}
+        title="Live data from API-Football — click to switch to manual control">
+        <span className="live-dot"></span>Live feed{t && <span className="src-time"> · {t}</span>}
+      </button>
+    );
+  }
+  return (
+    <button className="src-chip manual" onClick={onLive}
+      title={feedErr ? "Live feed unavailable: " + feedErr + " — click to retry" : "Manual control — click to use the live feed"}>
+      Manual
+    </button>
+  );
+}
+
+/* ---- App ---- */
+function App() {
+  const [matches, setMatchesState] = useState(loadMatches);
+  const [pick, setPick] = useState(null);
+  const [admin, setAdmin] = useState(false);
+  const [hiw, setHiw] = useState(false);
+  const [mode, setMode] = useState("loading"); // loading | live | manual
+  const [updated, setUpdated] = useState(null);
+  const [feedErr, setFeedErr] = useState(null);
+
+  // manual edits persist to this browser; live data is never written to storage
+  function setMatches(ms) { setMatchesState(ms); if (mode !== "live") saveMatches(ms); }
+  function reset() { localStorage.removeItem(STORE_KEY); setMatchesState(MATCHES.map((m) => ({ ...m }))); }
+
+  async function pull() {
+    try {
+      const data = await fetchFeed();
+      setMatchesState(data.matches);
+      setUpdated(new Date());
+      setFeedErr(null);
+      setMode("live");
+      return true;
+    } catch (e) {
+      setFeedErr(e.message || String(e));
+      return false;
+    }
+  }
+
+  // on load: try the live feed, fall back to manual/seed (also the file:// case)
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const ok = await pull();
+      if (!ok && alive) { setMode("manual"); setMatchesState(loadMatches()); }
+    })();
+    return () => { alive = false; };
+  }, []);
+
+  // poll while live — faster when a match is in play, slower otherwise
+  useEffect(() => {
+    if (mode !== "live") return;
+    const anyLive = matches.some((m) => m.status === "live");
+    const every = anyLive ? 60000 : 300000;
+    const t = setInterval(pull, every);
+    return () => clearInterval(t);
+  }, [mode, matches]);
+
+  function useManual() { setMode("manual"); setMatchesState(loadMatches()); }
+  function useLive() { setMode("loading"); pull().then((ok) => { if (!ok) setMode("manual"); }); }
+
+  const standings = useMemo(() => WCSc.standings(matches), [matches]);
+  const maxPts = Math.max(1, ...standings.map((s) => s.points));
+  const liveCount = matches.filter((m) => m.status === "live").length;
+
+  const pickRank = pick ? (standings.find((s) => s.player === pick) || {}).rank : null;
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <div className="wordmark">
+          <div className="wm-main">{LEAGUE.name}</div>
+          <div className="wm-sub">{LEAGUE.tagline}</div>
+        </div>
+        <Ticker matches={matches} standings={standings} />
+        <div className="top-actions">
+          {liveCount > 0 && <span className="live-pill"><span className="live-dot"></span>{liveCount} live</span>}
+          <SourceChip mode={mode} updated={updated} feedErr={feedErr} onLive={useLive} onManual={useManual} />
+          <button className="ghost-btn" onClick={() => setHiw(true)}>How it works</button>
+          <button className="gear-btn" onClick={() => setAdmin(true)} title="Match control">⚙</button>
+        </div>
+      </header>
+
+      <main className="layout">
+        <Standings rows={standings} onPick={setPick} maxPts={maxPts} />
+        <Matches matches={matches} />
+      </main>
+
+      {pick && <Portfolio player={pick} matches={matches} rank={pickRank} onClose={() => setPick(null)} />}
+      {hiw && <HowItWorks onClose={() => setHiw(false)} />}
+      {admin && <Admin matches={matches} setMatches={setMatches} live={mode === "live"}
+        onReset={mode === "live" ? pull : reset} onClose={() => setAdmin(false)} />}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>

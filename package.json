@@ -1,0 +1,10 @@
+{
+  "name": "wc26-share-league",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The Exchange — WC26 share-league standings with a live API-Football feed.",
+  "engines": {
+    "node": ">=18"
+  }
+}
