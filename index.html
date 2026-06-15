@@ -54,19 +54,10 @@ h2,h3{font-weight:700;letter-spacing:-0.01em}
 .wm-main{font-family:var(--disp);font-size:26px;letter-spacing:0.04em;line-height:.9}
 .wm-sub{font-family:var(--mono);font-size:10px;letter-spacing:0.22em;color:var(--muted);margin-top:4px}
 
-.ticker{flex:1 1 auto;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);min-width:0}
-.tk-track{display:flex;width:max-content;animation:scroll 38s linear infinite}
-.tk-strip{display:flex;gap:34px;padding-right:34px}
-.tk{font-family:var(--mono);font-size:12px;color:var(--muted);white-space:nowrap;display:inline-flex;align-items:center;gap:8px;letter-spacing:0.02em}
-.tk.gold{color:var(--gold)}
-.tk.green{color:var(--green)}
-.tk.faint{color:var(--faint)}
-@keyframes scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-
-.top-actions{flex:0 0 auto;display:flex;align-items:center;gap:10px}
-.live-pill{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11px;letter-spacing:0.08em;
-  color:var(--green);border:1px solid color-mix(in oklch,var(--green),transparent 65%);
-  background:color-mix(in oklch,var(--green),transparent 88%);padding:5px 10px;border-radius:999px;text-transform:uppercase}
+.top-actions{flex:0 0 auto;margin-left:auto;display:flex;align-items:center;gap:10px}
+.wait-pill{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11px;letter-spacing:0.08em;
+  color:var(--blue);border:1px solid color-mix(in oklch,var(--blue),transparent 65%);
+  background:color-mix(in oklch,var(--blue),transparent 88%);padding:5px 10px;border-radius:999px;text-transform:uppercase}
 .ghost-btn{font-size:12.5px;font-weight:600;color:var(--muted);padding:7px 12px;border:1px solid var(--line);border-radius:8px}
 .ghost-btn:hover{color:var(--text);border-color:var(--line2)}
 .gear-btn{font-size:17px;color:var(--muted);width:36px;height:36px;border:1px solid var(--line);border-radius:8px;display:grid;place-items:center}
@@ -121,14 +112,23 @@ h2,h3{font-weight:700;letter-spacing:-0.01em}
 .mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
 
 .mcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px}
-.mcard.live{border-color:color-mix(in oklch,var(--green),transparent 60%);box-shadow:inset 0 0 0 1px color-mix(in oklch,var(--green),transparent 80%)}
+.mcard.waiting{border-color:color-mix(in oklch,var(--blue),transparent 68%)}
 .mcard-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .mcard-meta{font-family:var(--mono);font-size:10px;color:var(--faint);letter-spacing:0.04em;text-align:right}
 .badge{font-family:var(--mono);font-size:10px;letter-spacing:0.1em;text-transform:uppercase;padding:4px 9px;border-radius:6px;display:inline-flex;align-items:center;gap:6px;font-weight:500}
 .badge.final{background:color-mix(in oklch,var(--gold),transparent 88%);color:var(--gold)}
-.badge.live{background:color-mix(in oklch,var(--green),transparent 86%);color:var(--green)}
+.badge.waiting{background:color-mix(in oklch,var(--blue),transparent 86%);color:var(--blue)}
 .badge.upcoming{background:var(--panel2);color:var(--muted)}
 .badge .minute{font-weight:700}
+
+/* match tabs (completed / upcoming) */
+.mtabs{display:flex;gap:4px;margin:2px 0 16px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px;width:max-content}
+.mtab{font-family:var(--mono);font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);padding:7px 14px;border-radius:7px;display:inline-flex;align-items:center;gap:8px;font-weight:500}
+.mtab:hover{color:var(--text)}
+.mtab.on{background:var(--panel2);color:var(--text)}
+.mtab-n{font-size:10px;color:var(--faint);border:1px solid var(--line);border-radius:999px;padding:1px 6px}
+.mtab.on .mtab-n{color:var(--muted)}
+.mempty{color:var(--faint);font-size:13px;font-style:italic;padding:6px 2px}
 
 /* scoreline */
 .scoreline{display:flex;flex-direction:column;gap:6px}
@@ -252,7 +252,6 @@ input:focus{outline:none;border-color:var(--line2)}
   .layout{grid-template-columns:1fr;overflow:auto}
   .panel{min-height:auto}
   .srows,.matches-scroll{overflow:visible}
-  .ticker{display:none}
 }
 @media (max-width:560px){
   .topbar{flex-wrap:wrap;gap:14px}
@@ -666,29 +665,43 @@ function ScoreLine({ m, live }) {
   );
 }
 
+/* ---------- MATCH CATEGORY ----------
+   completed = we have a final result.
+   waiting   = kicked off (or feed says in-progress) but no result yet — the
+               feed is delayed, so we don't treat anything as truly "live".
+   upcoming  = scheduled in the future. */
+function matchCategory(m) {
+  if (m.status === "final") return "completed";
+  const t = m.kickoff ? Date.parse(m.kickoff) : NaN;
+  if (!isNaN(t) && t <= Date.now()) return "waiting";
+  if (m.status === "live") return "waiting";
+  return "upcoming";
+}
+
 /* ---------- MATCH CARD ---------- */
-function MatchCard({ m }) {
+function MatchCard({ m, kind }) {
   const { SCORING } = window.WC;
-  if (m.status === "final") {
+  const meta = (m.group ? m.group + " · " : "") + SCORING.roundLabels[m.round];
+  if (kind === "completed") {
     return (
       <div className="mcard final">
         <div className="mcard-top">
           <span className="badge final">Full time</span>
-          <span className="mcard-meta">{m.group} · {SCORING.roundLabels[m.round]}</span>
+          <span className="mcard-meta">{meta}</span>
         </div>
         <ScoreLine m={m} />
         <DistList m={m} />
       </div>
     );
   }
-  if (m.status === "live") {
+  if (kind === "waiting") {
     return (
-      <div className="mcard live">
+      <div className="mcard waiting">
         <div className="mcard-top">
-          <span className="badge live"><span className="live-dot"></span>Live <span className="minute">{m.minute}'</span></span>
-          <span className="mcard-meta">{m.group} · {SCORING.roundLabels[m.round]}</span>
+          <span className="badge waiting">Awaiting result</span>
+          <span className="mcard-meta">{meta}</span>
         </div>
-        <ScoreLine m={m} live />
+        <ScoreLine m={{ ...m, sa: null, sb: null }} />
         <div className="own-grid">
           <OwnCol code={m.a} />
           <OwnCol code={m.b} />
@@ -700,7 +713,7 @@ function MatchCard({ m }) {
     <div className="mcard upcoming">
       <div className="mcard-top">
         <span className="badge upcoming">Upcoming</span>
-        <span className="mcard-meta">{m.when}</span>
+        <span className="mcard-meta">{m.when || meta}</span>
       </div>
       <ScoreLine m={m} />
       <div className="own-grid">
@@ -713,25 +726,39 @@ function MatchCard({ m }) {
 
 /* ---------- MATCHES PANEL ---------- */
 function Matches({ matches }) {
-  const live = matches.filter((m) => m.status === "live");
-  const upcoming = matches.filter((m) => m.status === "upcoming");
-  const final = matches.filter((m) => m.status === "final");
-  const Section = ({ title, items, accent }) => items.length === 0 ? null : (
-    <div className="msection">
-      <div className={"msection-head " + (accent || "")}>{title} <span className="msection-n">{items.length}</span></div>
-      <div className="mgrid">{items.map((m) => <MatchCard key={m.id} m={m} />)}</div>
-    </div>
-  );
+  const [tab, setTab] = React.useState("completed");
+  const completed = [], waiting = [], upcoming = [];
+  for (const m of matches) {
+    const c = matchCategory(m);
+    (c === "completed" ? completed : c === "waiting" ? waiting : upcoming).push(m);
+  }
+  const list = tab === "completed" ? completed : upcoming;
   return (
     <section className="panel matches">
       <div className="panel-head">
         <h2>Matches</h2>
-        <span className="panel-sub">live ownership &amp; payouts</span>
+        <span className="panel-sub">ownership &amp; payouts</span>
       </div>
       <div className="matches-scroll">
-        <Section title="Live" items={live} accent="green" />
-        <Section title="Upcoming" items={upcoming} accent="blue" />
-        <Section title="Full Time" items={final} accent="gold" />
+        {waiting.length > 0 && (
+          <div className="msection">
+            <div className="msection-head blue">Waiting for data <span className="msection-n">{waiting.length}</span></div>
+            <div className="mgrid">{waiting.map((m) => <MatchCard key={m.id} m={m} kind="waiting" />)}</div>
+          </div>
+        )}
+        <div className="mtabs">
+          <button className={"mtab " + (tab === "completed" ? "on" : "")} onClick={() => setTab("completed")}>
+            Completed <span className="mtab-n">{completed.length}</span>
+          </button>
+          <button className={"mtab " + (tab === "upcoming" ? "on" : "")} onClick={() => setTab("upcoming")}>
+            Upcoming <span className="mtab-n">{upcoming.length}</span>
+          </button>
+        </div>
+        <div className="mgrid">
+          {list.length === 0
+            ? <div className="mempty">No {tab} matches.</div>
+            : list.map((m) => <MatchCard key={m.id} m={m} kind={tab} />)}
+        </div>
       </div>
     </section>
   );
@@ -781,7 +808,7 @@ function Portfolio({ player, matches, rank, onClose }) {
 }
 
 Object.assign(window, {
-  TeamChip, Standings, OwnCol, DistList, ScoreLine, MatchCard, Matches, Portfolio, pts, pct,
+  TeamChip, Standings, OwnCol, DistList, ScoreLine, MatchCard, Matches, Portfolio, matchCategory, pts, pct,
 });
 </script>
 
@@ -809,21 +836,6 @@ function loadMatches() {
 }
 function saveMatches(ms) {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(ms)); } catch (e) {}
-}
-
-/* ---- Ticker ---- */
-function Ticker({ matches, standings }) {
-  const items = [];
-  const leader = standings[0];
-  if (leader) items.push(<span key="ld" className="tk gold">▲ {leader.player} leads · {window.pts(leader.points)} pts</span>);
-  matches.filter((m) => m.status === "live").forEach((m) =>
-    items.push(<span key={m.id} className="tk green"><span className="live-dot"></span>LIVE {m.a} {m.sa}–{m.sb} {m.b} · {m.minute}'</span>));
-  matches.filter((m) => m.status === "final").forEach((m) =>
-    items.push(<span key={m.id} className="tk">FT · {m.a} {m.sa}–{m.sb} {m.b}</span>));
-  matches.filter((m) => m.status === "upcoming").forEach((m) =>
-    items.push(<span key={m.id} className="tk faint">{m.a} v {m.b} · {m.when}</span>));
-  const strip = <div className="tk-strip">{items}{items}</div>;
-  return <div className="ticker"><div className="tk-track">{strip}</div></div>;
 }
 
 /* ---- Scoring explainer ---- */
@@ -1015,7 +1027,7 @@ function App() {
 
   const standings = useMemo(() => WCSc.standings(matches), [matches]);
   const maxPts = Math.max(1, ...standings.map((s) => s.points));
-  const liveCount = matches.filter((m) => m.status === "live").length;
+  const waitingCount = matches.filter((m) => matchCategory(m) === "waiting").length;
 
   const pickRank = pick ? (standings.find((s) => s.player === pick) || {}).rank : null;
 
@@ -1026,9 +1038,8 @@ function App() {
           <div className="wm-main">{LEAGUE.name}</div>
           <div className="wm-sub">{LEAGUE.tagline}</div>
         </div>
-        <Ticker matches={matches} standings={standings} />
         <div className="top-actions">
-          {liveCount > 0 && <span className="live-pill"><span className="live-dot"></span>{liveCount} live</span>}
+          {waitingCount > 0 && <span className="wait-pill">{waitingCount} awaiting</span>}
           <SourceChip mode={mode} updated={updated} feedErr={feedErr} onLive={useLive} onManual={useManual} />
           <button className="ghost-btn" onClick={() => setHiw(true)}>How it works</button>
           <button className="gear-btn" onClick={() => setAdmin(true)} title="Match control">⚙</button>

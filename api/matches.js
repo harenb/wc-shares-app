@@ -108,17 +108,6 @@ function groupLabel(g) {
   return g.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-// football-data.org doesn't expose a live clock on the free tier, so we
-// estimate the minute from kickoff (good enough for the badge).
-function liveMinute(iso) {
-  try {
-    const diff = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
-    return diff < 0 ? 0 : diff;
-  } catch {
-    return 0;
-  }
-}
-
 export default async function handler(req, res) {
   const key = process.env.FOOTBALL_DATA_KEY;
   const ttl = Number(process.env.FEED_CACHE_TTL || "60"); // edge-cache seconds
@@ -161,13 +150,14 @@ export default async function handler(req, res) {
         a,
         b,
         group: groupLabel(f.group),
+        kickoff: f.utcDate,        // lets the UI tell "waiting" from "upcoming"
+        when: whenStr(f.utcDate),
       };
-      if (status === "upcoming") {
-        m.when = whenStr(f.utcDate);
-      } else {
+      // This feed is delayed, so only completed matches carry a trustworthy
+      // score. Anything in progress is shown as "awaiting result" with no score.
+      if (status === "final") {
         m.sa = ft.home ?? 0;
         m.sb = ft.away ?? 0;
-        if (status === "live") m.minute = liveMinute(f.utcDate);
       }
       matches.push(m);
     }

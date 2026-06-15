@@ -22,7 +22,7 @@ The site runs in two modes automatically:
   Live feed** chip in the header to switch modes by hand.
 
 The players and their share allocations are **your** data — no feed provides
-them. The live feed only supplies fixtures, scores, and live minutes.
+them. The live feed only supplies fixtures, results, and match status.
 
 ---
 
@@ -75,9 +75,10 @@ about, so the default 60s polling is fine.
 If you ever get rate-limited, the feed simply stops updating until it clears; the
 last scores stay on screen and you can switch to **Manual** to keep going.
 
-> **Live minute:** football-data.org's free tier doesn't expose a live match
-> clock, so the minute on the **LIVE** badge is estimated from kickoff time.
-> Scores and live/finished status come straight from the feed.
+> **No live scoring:** this feed is delayed, so the app never shows a live
+> score. A match that has kicked off but isn't final yet appears under
+> **"Waiting for data"** (matchup + ownership, no score); once the feed reports
+> the final result it moves to the **Completed** tab and counts in the standings.
 
 ---
 
