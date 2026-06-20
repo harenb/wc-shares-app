@@ -97,6 +97,21 @@ h2,h3{font-weight:700;letter-spacing:-0.01em}
 .dot-key.gold{background:var(--gold)}
 .dot-key.green{background:var(--green)}
 .foot-hint{margin-left:auto;color:var(--faint)}
+.evo-btn{margin-left:auto;font-family:var(--mono);font-size:11px;letter-spacing:0.06em;text-transform:uppercase;font-weight:600;
+  color:var(--gold);border:1px solid color-mix(in oklch,var(--gold),transparent 60%);border-radius:8px;padding:7px 12px}
+.evo-btn:hover{background:color-mix(in oklch,var(--gold),transparent 88%)}
+
+/* ---------- SCORE EVOLUTION CHART ---------- */
+.evo-wrap{flex:1 1 auto;min-height:0;overflow:auto;padding:16px 16px 8px;display:flex;flex-direction:column;gap:14px}
+.evo-svg{width:100%;height:auto;display:block}
+.evo-grid{stroke:var(--line)}
+.evo-axis{fill:var(--faint);font-family:var(--mono);font-size:10px}
+.evo-line{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.evo-legend{display:flex;flex-wrap:wrap;gap:9px 14px;padding-bottom:4px}
+.evo-leg{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);font-weight:500}
+.evo-sw{width:11px;height:11px;border-radius:3px;flex:0 0 auto}
+.evo-val{font-family:var(--mono);color:var(--text);font-weight:700;font-size:12px}
+.evo-empty{flex:1 1 auto;display:grid;place-items:center;color:var(--faint);font-size:13px;font-style:italic}
 
 /* ---------- MATCHES ---------- */
 .matches{min-height:0}
@@ -551,8 +566,112 @@ function TeamChip({ code, size }) {
   );
 }
 
+/* ---------- SCORE EVOLUTION (line chart) ---------- */
+const EVO_COLORS = ["#E8C547", "#4ECB71", "#5AA9F0", "#E0625E", "#B98AE6", "#EF9A4D", "#3FC9C0", "#9AA7B2"];
+
+function niceCeil(x) {
+  if (x <= 0) return 10;
+  const p = Math.pow(10, Math.floor(Math.log10(x)));
+  const n = x / p;
+  const m = n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10;
+  return m * p;
+}
+
+function ScoreEvolution({ matches, domain }) {
+  const { PLAYERS } = window.WC;
+  const WCS = window.WCScore;
+
+  const stamped = matches.filter((m) => m.kickoff && !isNaN(Date.parse(m.kickoff)));
+  const times = stamped.map((m) => Date.parse(m.kickoff));
+  // x-axis spans the whole tournament (first day -> final) when the feed
+  // reports it; otherwise falls back to the range of matches we have.
+  const t0 = domain && domain.start ? Date.parse(domain.start) : (times.length ? Math.min(...times) : NaN);
+  const t1 = domain && domain.end ? Date.parse(domain.end) : (times.length ? Math.max(...times) : NaN);
+  if (isNaN(t0) || isNaN(t1)) return <div className="evo-empty">No fixtures to chart yet.</div>;
+
+  const completed = stamped
+    .filter((m) => m.status === "final")
+    .sort((a, b) => Date.parse(a.kickoff) - Date.parse(b.kickoff));
+
+  // cumulative totals per player, snapshotted at each completed match
+  const totals = Object.fromEntries(PLAYERS.map((p) => [p, 0]));
+  const series = Object.fromEntries(PLAYERS.map((p) => [p, [{ t: t0, v: 0 }]]));
+  for (const m of completed) {
+    const d = WCS.distribute(m);
+    for (const p in d) totals[p] += d[p];
+    const t = Date.parse(m.kickoff);
+    for (const p of PLAYERS) series[p].push({ t, v: totals[p] });
+  }
+  const maxV = Math.max(...PLAYERS.map((p) => totals[p]), 0);
+  const yMax = niceCeil(maxV);
+
+  const W = 560, H = 360, ml = 40, mr = 16, mt = 14, mb = 28;
+  const iw = W - ml - mr, ih = H - mt - mb;
+  const xOf = (t) => ml + (t1 > t0 ? (t - t0) / (t1 - t0) : 0) * iw;
+  const yOf = (v) => mt + ih - (v / yMax) * ih;
+
+  const yTicks = [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(f * yMax));
+  const xTicks = [0, 0.25, 0.5, 0.75, 1].map((f) => t0 + f * (t1 - t0));
+  const fmtDate = (t) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
+  // order legend by current standing (highest first)
+  const legend = [...PLAYERS].sort((a, b) => totals[b] - totals[a]);
+  const colorOf = (p) => EVO_COLORS[PLAYERS.indexOf(p) % EVO_COLORS.length];
+
+  return (
+    <div className="evo-wrap">
+      <svg className="evo-svg" viewBox={"0 0 " + W + " " + H} preserveAspectRatio="xMidYMid meet">
+        {yTicks.map((v, i) => (
+          <g key={"y" + i}>
+            <line className="evo-grid" x1={ml} y1={yOf(v)} x2={W - mr} y2={yOf(v)} />
+            <text className="evo-axis" x={ml - 6} y={yOf(v) + 3} textAnchor="end">{v}</text>
+          </g>
+        ))}
+        {xTicks.map((t, i) => (
+          <text key={"x" + i} className="evo-axis" x={xOf(t)} y={H - 10}
+            textAnchor={i === 0 ? "start" : i === xTicks.length - 1 ? "end" : "middle"}>{fmtDate(t)}</text>
+        ))}
+        {PLAYERS.map((p) => {
+          const pl = series[p];
+          const pts = pl.map((d) => xOf(d.t) + "," + yOf(d.v)).join(" ");
+          const last = pl[pl.length - 1];
+          return (
+            <g key={p}>
+              <polyline className="evo-line" points={pts} stroke={colorOf(p)} />
+              <circle cx={xOf(last.t)} cy={yOf(last.v)} r="3" fill={colorOf(p)} />
+            </g>
+          );
+        })}
+      </svg>
+      <div className="evo-legend">
+        {legend.map((p) => (
+          <span className="evo-leg" key={p}>
+            <span className="evo-sw" style={{ background: colorOf(p) }}></span>{p}
+            <b className="evo-val">{Math.round(totals[p])}</b>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /* ---------- STANDINGS ---------- */
-function Standings({ rows, onPick, maxPts }) {
+function Standings({ rows, onPick, maxPts, matches, domain }) {
+  const [view, setView] = React.useState("table");
+  if (view === "chart") {
+    return (
+      <section className="panel standings">
+        <div className="panel-head">
+          <h2>Score Evolution</h2>
+          <span className="panel-sub">cumulative points</span>
+        </div>
+        <ScoreEvolution matches={matches || []} domain={domain} />
+        <div className="standings-foot">
+          <button className="evo-btn" onClick={() => setView("table")}>← Back to standings</button>
+        </div>
+      </section>
+    );
+  }
   return (
     <section className="panel standings">
       <div className="panel-head">
@@ -585,8 +704,8 @@ function Standings({ rows, onPick, maxPts }) {
       </div>
       <div className="standings-foot">
         <span className="dot-key gold"></span> points
-        <span className="dot-key green"></span> live (pending)
         <span className="foot-hint">click a player ↗</span>
+        <button className="evo-btn" onClick={() => setView("chart")}>View Score Evolution ↗</button>
       </div>
     </section>
   );
@@ -964,6 +1083,7 @@ function App() {
   const [status, setStatus] = useState("loading"); // loading | ok | error
   const [updated, setUpdated] = useState(null);
   const [feedErr, setFeedErr] = useState(null);
+  const [domain, setDomain] = useState(null); // {start,end} tournament span for the chart
 
   // admin edits are temporary corrections; the next refresh replaces them
   function setMatches(ms) { setMatchesState(ms); }
@@ -978,6 +1098,7 @@ function App() {
         }
       }
       setMatchesState(data.matches);
+      if (data.start && data.end) setDomain({ start: data.start, end: data.end });
       setUpdated(new Date());
       setFeedErr(null);
       setStatus("ok");
@@ -1020,7 +1141,7 @@ function App() {
       </header>
 
       <main className="layout">
-        <Standings rows={standings} onPick={setPick} maxPts={maxPts} />
+        <Standings rows={standings} onPick={setPick} maxPts={maxPts} matches={matches} domain={domain} />
         <Matches matches={matches} />
       </main>
 

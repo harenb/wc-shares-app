@@ -129,6 +129,12 @@ export default async function handler(req, res) {
     const data = await upstream.json();
     const list = Array.isArray(data.matches) ? data.matches : [];
 
+    // Full tournament date range (from ALL fixtures, even ones we don't track)
+    // so the score-evolution chart can span first day -> final.
+    const allDates = list.map((f) => f.utcDate).filter(Boolean).sort();
+    const start = allDates[0] || null;
+    const end = allDates[allDates.length - 1] || null;
+
     const matches = [];
     const teamsMeta = {}; // display info for opponents the league doesn't track
     for (const f of list) {
@@ -170,6 +176,8 @@ export default async function handler(req, res) {
       competition: COMPETITION,
       count: matches.length,
       updated: new Date().toISOString(),
+      start,
+      end,
       teams: teamsMeta,
       matches,
     });
